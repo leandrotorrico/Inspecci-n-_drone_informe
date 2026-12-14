@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Informe de inspección termográfica con dron autónomo</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<header class="cabecera">
+  <div>
+    <h1>Informe de inspección visual y termográfica</h1>
+    <p>Red de distribución de media tensión · Dron autónomo con ArduPilot · Criterios de severidad ANSI/NETA MTS</p>
+  </div>
+  <div class="acciones-cabecera">
+    <button id="btn-pdf" class="btn primario" disabled>Descargar informe PDF</button>
+  </div>
+</header>
+
+<main>
+  <!-- 1. Carga -->
+  <section class="panel" id="sec-carga">
+    <h2><span class="num">1</span> Cargar los datos del vuelo</h2>
+    <div id="zona-carga" class="zona-carga">
+      <p><strong>Arrastra aquí</strong> la carpeta del tramo, un archivo ZIP o los archivos sueltos<br>
+        (imágenes RGB, imágenes térmicas, registros JSON de cada captura y los CSV del detector).</p>
+      <div class="fila-botones">
+        <label class="btn">Elegir archivos o ZIP<input type="file" id="in-archivos" multiple hidden
+          accept=".zip,.json,.csv,.jpg,.jpeg,.png,.tif,.tiff"></label>
+        <label class="btn">Elegir carpeta<input type="file" id="in-carpeta" webkitdirectory multiple hidden></label>
+        <button class="btn secundario" id="btn-ejemplo">Cargar datos de ejemplo (tramo piloto)</button>
+      </div>
+      <p class="estado" id="estado-carga"></p>
+    </div>
+    <details class="ayuda">
+      <summary>¿Qué archivos acepta la página?</summary>
+      <ul>
+        <li><strong>Registro JSON de cada captura</strong> (sección 3.5.5): poste, posición RTK, actitud, parámetros radiométricos, calidad y nombres de las imágenes.</li>
+        <li><strong>Imagen térmica radiométrica</strong>: TIFF de 16 bits Y16 en centésimas de kelvin (salida del Hadron 640R), TIFF de 32 bits en °C, o CSV con la matriz de temperaturas en °C.</li>
+        <li><strong>Imagen RGB</strong>: JPG o PNG. Si no hay registros JSON ni <code>capturas.csv</code>, las coordenadas se leen del GPS del EXIF.</li>
+        <li><strong>componentes.csv</strong> (salida del detector): <code>archivo_termico, componente, fase, x, y, ancho, alto</code> en píxeles de la imagen térmica.</li>
+        <li><strong>defectos.csv</strong> (defectos visibles): <code>archivo_rgb, clase, x, y, ancho, alto, prioridad</code> en píxeles de la imagen RGB.</li>
+        <li><strong>capturas.csv</strong> (opcional, en lugar de los JSON): <code>poste_id, latitud, longitud, archivo_rgb, archivo_termico, valida, fallos</code>.</li>
+        <li><strong>mision.json</strong> (opcional): tramo, alimentador, fecha, operador, corriente medida y nominal, temperatura del aire.</li>
+      </ul>
+      <p>También puedes marcar los componentes a mano sobre la imagen térmica en la ficha de cada poste.</p>
+    </details>
+  </section>
+
+  <!-- 2. Datos de la inspección -->
+  <section class="panel oculto" id="sec-datos">
+    <h2><span class="num">2</span> Datos de la inspección</h2>
+    <form id="form-mision" class="rejilla-form">
+      <label>Tramo<input name="tramo"></label>
+      <label>Alimentador<input name="alimentador"></label>
+      <label>Fecha<input name="fecha" type="date"></label>
+      <label>ID de inspección<input name="inspeccion_id"></label>
+      <label>Operador (piloto)<input name="operador"></label>
+      <label>Técnico validador<input name="tecnico_validador" placeholder="Nombre de quien valida"></label>
+      <label class="ancho2">Condiciones meteorológicas<input name="condiciones"></label>
+      <label>Corriente medida (A) <small>SCADA</small><input name="corriente_medida_a" type="number" step="any"></label>
+      <label>Corriente nominal (A)<input name="corriente_nominal_a" type="number" step="any"></label>
+      <label>Temperatura del aire (°C)<input name="temperatura_aire_c" type="number" step="any"></label>
+      <label>Emisividad<input name="emisividad" type="number" step="any"></label>
+    </form>
+    <p class="nota" id="nota-carga"></p>
+  </section>
+
+  <!-- 3. Resumen y mapa -->
+  <section class="panel oculto" id="sec-resumen">
+    <h2><span class="num">3</span> Resumen del tramo</h2>
+    <div class="tarjetas" id="tarjetas"></div>
+    <div class="dos-columnas">
+      <div id="mapa"></div>
+      <div class="tabla-scroll"><table class="tabla" id="tabla-postes"></table></div>
+    </div>
+  </section>
+
+  <!-- 4. Ficha del poste -->
+  <section class="panel oculto" id="sec-poste">
+    <h2><span class="num">4</span> Ficha del poste <span id="titulo-poste"></span></h2>
+    <div class="selector-captura" id="selector-captura"></div>
+    <div class="visor">
+      <figure>
+        <figcaption>Imagen visible (RGB)</figcaption>
+        <canvas id="cv-rgb"></canvas>
+      </figure>
+      <figure>
+        <figcaption>Imagen térmica <span id="lectura-temp" class="lectura"></span></figcaption>
+        <canvas id="cv-ir"></canvas>
+        <div class="escala" id="escala"></div>
+      </figure>
+    </div>
+    <div class="herramienta-caja">
+      <strong>Marcar componente a mano:</strong>
+      <select id="sel-componente">
+        <option value="conector_empalme">Conector / empalme</option>
+        <option value="borne_transformador">Borne de transformador</option>
+        <option value="seccionador_fusible">Seccionador fusible</option>
+        <option value="aislador_polimerico">Aislador polimérico</option>
+        <option value="aislador_porcelana">Aislador de porcelana</option>
+        <option value="pararrayos">Pararrayos</option>
+        <option value="transformador">Transformador</option>
+        <option value="conductor">Conductor</option>
+      </select>
+      <select id="sel-fase"><option>A</option><option>B</option><option>C</option><option value="-">Sin fase</option></select>
+      <span>y arrastra un rectángulo sobre la imagen térmica.</span>
+    </div>
+    <div class="tabla-scroll"><table class="tabla" id="tabla-componentes"></table></div>
+  </section>
+
+  <!-- 5. Hallazgos -->
+  <section class="panel oculto" id="sec-hallazgos">
+    <h2><span class="num">5</span> Validación de hallazgos</h2>
+    <p class="nota">Ningún hallazgo pasa al informe sin la revisión del técnico validador (sección 3.6.3). Confirma, corrige la prioridad o descarta cada uno.</p>
+    <div class="fila-botones">
+      <button class="btn" id="btn-confirmar-todos">Confirmar todos los propuestos</button>
+    </div>
+    <div id="lista-hallazgos" class="lista-hallazgos"></div>
+  </section>
+
+  <!-- 6. Exportar -->
+  <section class="panel oculto" id="sec-exportar">
+    <h2><span class="num">6</span> Exportar</h2>
+    <div class="fila-botones">
+      <button class="btn primario" id="btn-pdf2">Descargar informe PDF</button>
+      <button class="btn" id="btn-geojson">Descargar capa GeoJSON (GIS)</button>
+      <button class="btn" id="btn-csv">Descargar hallazgos en CSV</button>
+    </div>
+    <p class="estado" id="estado-pdf"></p>
+  </section>
+
+  <section class="panel criterios">
+    <h2>Criterios de severidad (NETA MTS, tabla 100.18)</h2>
+    <table class="tabla">
+      <thead><tr><th>Prioridad</th><th>ΔT entre componentes similares</th><th>ΔT respecto al aire</th><th>Acción</th></tr></thead>
+      <tbody>
+        <tr><td><span class="chip p4">4</span></td><td>1 a 3 °C</td><td>1 a 10 °C</td><td>Posible deficiencia; investigar</td></tr>
+        <tr><td><span class="chip p3">3</span></td><td>4 a 15 °C</td><td>11 a 20 °C</td><td>Probable deficiencia; reparar cuando sea posible</td></tr>
+        <tr><td><span class="chip p2">2</span></td><td>—</td><td>21 a 40 °C</td><td>Vigilar hasta tomar medidas correctivas</td></tr>
+        <tr><td><span class="chip p1">1</span></td><td>&gt; 15 °C</td><td>&gt; 40 °C</td><td>Discrepancia mayor; reparar de inmediato</td></tr>
+      </tbody>
+    </table>
+    <p class="nota">La comparación principal es entre fases del mismo componente en la misma imagen: así se cancelan el calentamiento solar, la emisividad y el error absoluto de la cámara. El ΔT se normaliza a la corriente nominal con ΔT<sub>c</sub> = ΔT · (I<sub>nom</sub>/I)². Si la carga es menor que el 30 % de la nominal no se normaliza y el hallazgo se marca «repetir con mayor carga». La comparación con el aire solo se usa cuando el componente no tiene un par en la imagen.</p>
+  </section>
+</main>
+
+<footer>Sistema de inspección visual y termográfica con drones autónomos · UAGRM 2026 · Todo el procesamiento ocurre en tu navegador: los archivos no se suben a ningún servidor.</footer>
+
+<script src="vendor/pako.min.js"></script>
+<script src="vendor/UTIF.js"></script>
+<script src="vendor/jszip.min.js"></script>
+<script src="vendor/exifr.umd.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/jspdf.plugin.autotable.min.js"></script>
+<script src="vendor/fuentes-pdf.js"></script>
+<script src="js/termico.js"></script>
+<script src="js/carga.js"></script>
+<script src="js/analisis.js"></script>
+<script src="js/informe.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

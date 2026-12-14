@@ -1,0 +1,18 @@
+{
+  "inspeccion_id": "INSP-CRE-2026-0842",
+  "tramo": "Tramo piloto Av. Transversal (280 m, 7 postes)",
+  "alimentador": "10K5",
+  "fecha": "2026-11-12",
+  "operador": "N. L. Torrico Torrico",
+  "tecnico_validador": "",
+  "condiciones": "Cielo parcialmente nublado, viento 4 m/s",
+  "corriente_medida_a": 200,
+  "corriente_nominal_a": 300,
+  "temperatura_aire_c": 28.5,
+  "humedad_rel_pct": 60,
+  "emisividad": 0.95,
+  "temperatura_reflejada_c": 25.0,
+  "aeronave": "Cuadricóptero 7\" 1375 g, ArduPilot Copter 4.6",
+  "camara": "Teledyne FLIR Hadron 640R",
+  "modelo_deteccion": "YOLO11m (datos de ejemplo sintéticos)"
+}

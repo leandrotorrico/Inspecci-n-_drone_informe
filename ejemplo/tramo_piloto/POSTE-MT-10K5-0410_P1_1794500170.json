@@ -1,0 +1,39 @@
+{
+  "inspeccion_id": "INSP-CRE-2026-0842",
+  "poste_id": "POSTE-MT-10K5-0410",
+  "orden_en_tramo": 2,
+  "posicion_captura": 1,
+  "timestamp_utc": "2026-11-12T14:02:50Z",
+  "posicion": {
+    "latitud": -17.7834309,
+    "longitud": -63.1830263,
+    "altitud_elipsoidal_m": 435.8,
+    "fijacion": "RTK_FIXED",
+    "precision_horizontal_m": 0.014
+  },
+  "actitud": {
+    "yaw_deg": 90.0,
+    "gimbal_pitch_deg": -56.3
+  },
+  "geometria": {
+    "distancia_oblicua_m": 3.61,
+    "gsd_termico_mm": 3.18
+  },
+  "radiometria": {
+    "temperatura_ambiente_c": 28.5,
+    "humedad_rel_pct": 60,
+    "temperatura_reflejada_c": 25.0,
+    "emisividad": 0.95
+  },
+  "calidad": {
+    "valida": true,
+    "fallos": [],
+    "centrado_verificado": true,
+    "error_posicion_m": 0.12,
+    "velocidad_m_s": 0.05
+  },
+  "archivos": {
+    "rgb": "POSTE-MT-10K5-0410_P1_1794500170_RGB.jpg",
+    "termico": "POSTE-MT-10K5-0410_P1_1794500170_LWIR.tiff"
+  }
+}
